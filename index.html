@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>How an RTX 5090 works</title>
+    <style>
+        :root{--bg:#eef2f5;--ink:#0f2230;--mute:#51697a;--line:#a9bbc8;--paper:#fbfcfd;--g:#76b900;--gd:#3f6b00;--r:#d6452b}
+        *{box-sizing:border-box}
+        body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.6 Georgia,"Iowan Old Style",serif}
+        main{max-width:760px;margin:0 auto;padding:40px 20px 80px}
+        h1{font:800 clamp(34px,7vw,56px)/1.05 "Trebuchet MS",system-ui,sans-serif;margin:0 0 12px;letter-spacing:-.02em}
+        h2{font:700 26px/1.2 "Trebuchet MS",system-ui,sans-serif;margin:56px 0 10px}
+        p{margin:0 0 14px}
+        .lead{font-size:21px;color:var(--mute)}
+        .fig{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:12px;margin:18px 0}
+        svg,canvas{display:block;width:100%;height:auto}
+        canvas{image-rendering:pixelated;background:#0f2230;border-radius:3px}
+        .info{min-height:86px;margin-top:10px;padding:10px 12px;border-left:4px solid var(--g);background:#eaf1dc;font:15px/1.45 system-ui,sans-serif}
+        .info b{display:block;font-size:16px;margin-bottom:2px}
+        [data-t]{cursor:pointer;transition:fill .15s,stroke .15s}
+        .chip{fill:#dfe7ed;stroke:#51697a;stroke-width:1.5}
+        .gpc{fill:#e6f0d2;stroke:#3f6b00;stroke-width:1.5}
+        .sm{fill:#76b900}
+        .blk{fill:#c9dbe8;stroke:#2d5873;stroke-width:1.5}
+        .gold{fill:#c9a227}
+        .hl{fill:var(--g)!important;stroke:var(--ink)!important}
+    </style>
+</head>
+<body>
+    <main>
+        <h1>How an RTX 5090 works</h1>
+        <p class="lead">A graphics card is a very large crowd of very simple workers. Poke at the parts below to see what each one does, and why there are so many.</p>
+
+        <h2>1. The card, laid out</h2>
+        <p>Here is the chip and the parts around it, drawn as a map. Hover or tap any part. The chip is called Blackwell GB202, and it holds about 92 billion transistors.</p>
+        <div class="fig">
+        <svg id="die" viewBox="0 0 600 440" role="img" aria-label="Map of the RTX 5090 chip and surrounding parts">
+        <rect x="20" y="8" width="560" height="424" rx="10" fill="#dbe5ec" stroke="#51697a" stroke-width="2"/>
+        <rect x="166" y="80" width="268" height="220" rx="6" fill="#f4f8fb" stroke="#0f2230" stroke-width="2.5"/>
+        <g id="dieParts"></g>
+        </svg>
+        <div class="info" id="dieInfo" aria-live="polite"><b>Hover over the map</b>Each part lights up and tells you its job.</div>
+        </div>
+
+    </main>
+    <script>
+        const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
+        function el(p,t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e}
+        function hover(svg,box){svg.querySelectorAll('[data-t]').forEach(n=>{
+        const on=()=>{const [h,b]=n.dataset.t.split('|');box.innerHTML='<b>'+h+'</b>'+b;
+        svg.querySelectorAll('.hl').forEach(x=>x.classList.remove('hl'));
+        svg.querySelectorAll('[data-k="'+n.dataset.k+'"]').forEach(x=>x.classList.add('hl'))};
+        n.addEventListener('mouseenter',on);n.addEventListener('click',on);n.addEventListener('focus',on);n.setAttribute('tabindex','0')})}
+        
+        (function(){const g=$('dieParts');
+        const T={
+        mem:'GDDR7 memory|16 chips, 2 GB each, 32 GB in total. Every chip has its own 32-bit lane to the GPU, and each wire carries 28 Gbit/s.',
+        mc:'Memory controllers|Sixteen of them along the chip edge. They take requests from the cores and talk to the memory chips. Together they make a 512-bit road.',
+        gpc:'Graphics Processing Cluster|The full Blackwell chip has up to 12. Each one holds a group of SMs plus the units that turn triangles into pixels. The 5090 switches on 170 of the chip\'s 192 SMs.',
+        l2:'L2 cache|96 MB of fast memory shared by the whole chip. Data found here saves a slow trip out to the GDDR7.',
+        io:'Scheduler and I/O|The scheduler hands out work to the clusters. This strip also holds the video encode and decode engines and the display outputs.',
+        pcie:'PCIe 5.0 x16 connector|The gold fingers that plug into the motherboard. This is the link to the CPU and the rest of the PC.',
+        power:'Power plug|One 12V-2x6 connector. The card is rated at 575 watts.'};
+        const add=(k,a,cls)=>el(g,'rect',Object.assign({'data-k':k,'data-t':T[k],class:cls},a));
+        for(let i=0;i<4;i++){add('mem',{x:185+i*62,y:22,width:52,height:34,rx:3},'chip');add('mem',{x:185+i*62,y:324,width:52,height:34,rx:3},'chip');
+            add('mem',{x:62,y:96+i*52,width:70,height:44,rx:3},'chip');add('mem',{x:468,y:96+i*52,width:70,height:44,rx:3},'chip')}
+        for(let i=0;i<4;i++){[[196,184],[196,230]].forEach(()=>0)}
+            add('mc',{x:168,y:90,width:8,height:188},'blk');add('mc',{x:424,y:90,width:8,height:188},'blk');
+        for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=180+c*62,y=90+r*44;
+            add('gpc',{x,y,width:56,height:38,rx:3},'gpc');
+        for(let i=0;i<4;i++)for(let j=0;j<2;j++)el(g,'rect',{x:x+5+i*12,y:y+8+j*14,width:9,height:10,class:'sm','pointer-events':'none'})}
+            add('l2',{x:180,y:226,width:240,height:22,rx:3},'blk');
+            add('io',{x:180,y:254,width:240,height:34,rx:3},'blk');
+        for(let i=0;i<20;i++)add('pcie',{x:200+i*10,y:388,width:7,height:34},'gold');
+            add('power',{x:490,y:372,width:68,height:44,rx:4},'blk');
+        hover($('die'),$('dieInfo'))})();
+
+
+    </script>
+</body>
+</html>
