@@ -1,6 +1,6 @@
 # How does an NVIDIA RTX 5090 actually work?
 
-This explorable was made for hackclub. It explains how an NVIDIA RTX 5090 functions 
+This explorable was made for HackClub. It explains how an NVIDIA RTX 5090 functions 
 and its real life use cases in an interactive way.
 
 **Play it:** https://arjun-pai.github.io/How-does-your-NVIDIA-RTX-5090-actually-work/
@@ -12,9 +12,13 @@ and its real life use cases in an interactive way.
 ## What you can try
 
 - **Chip map:** It shows you the diagram of the rtx 5090 and you can hover over it.
-- **Cores:** Same as the chip map but instead a diagram of an sm.
-- **Ray tracing:** Shows a live demo of how your favourite game renders.
-- **Frame Generation:** Shows how a video looks like a video.
+- **Cores:** Same as the chip map but instead a diagram of an SM.
+- **Ray tracing:** Shows a live demo a ball and a lamp and you can control where the lamp goes.
+- **Frame Generation:** Shows how a video looks so smooth by showing invented frames.
+- **Tile demo:** Move the slider to switch on more SMs and watch the picture finish sooner.
+- **CPU vs GPU race:** Guess who wins each job, then watch them race.
+- **Ray hunt:** Aim a ray and guess whether it hits the triangle.
+- **Spot the fake:** Pick the ball that has invented frames.
 
 ## Why I made it
 
@@ -39,4 +43,6 @@ Download the repo and open `index.html` in a browser.
 
 AI helped me with writing NOT WROTE IT but helped me with how it needs to work 
 and how to write it and it also spot our obivious mistakes like how the frames was 5 and not 3 as i did before and helped with syntax errors. 
-It wrote about 5% as it wrote the code for the white line in the frame generation and more.
+It wrote about 15%% as it wrote the code for the white line in the frame generation and more.
+It also helped me in formatting the entire code and organizing the entire thing. 
+Also after i added the games and the quiz some of the games and the memory didnt work so i aksed ai to help me fix it.
