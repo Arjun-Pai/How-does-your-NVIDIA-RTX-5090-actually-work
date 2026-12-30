@@ -1,502 +1,578 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>How an RTX 5090 works</title>
-    <style>
-      :root { --bg: #eef2f5; --ink: #0f2230; --mute: #51697a; --line: #a9bbc8; --paper: #fbfcfd; --g: #76b900; --gd: #3f6b00; --r: #d6452b; }
-      * { box-sizing: border-box; }
-      body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 Georgia, "Iowan Old Style", serif; }
-      main { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
-      h1 { font: 800 clamp(34px, 7vw, 56px) / 1.05 "Trebuchet MS", system-ui, sans-serif; margin: 0 0 12px; letter-spacing: -0.02em; }
-      h2 { font: 700 26px/1.2 "Trebuchet MS", system-ui, sans-serif; margin: 56px 0 10px; }
-      p { margin: 0 0 14px; }
-      .lead { font-size: 21px; color: var(--mute); }
-      .fig { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 18px 0; }
-      svg, canvas { display: block; width: 100%; height: auto; }
-      canvas { image-rendering: pixelated; background: #0f2230; border-radius: 3px; }
-      .info { min-height: 86px; margin-top: 10px; padding: 10px 12px; border-left: 4px solid var(--g); background: #eaf1dc; font: 15px/1.45 system-ui, sans-serif; }
-      .info b { display: block; font-size: 16px; margin-bottom: 2px; }
-      [data-t] { cursor: pointer; transition: fill 0.15s, stroke 0.15s; }
-      .chip { fill: #dfe7ed; stroke: #51697a; stroke-width: 1.5; }
-      .gpc { fill: #e6f0d2; stroke: #3f6b00; stroke-width: 1.5; }
-      .sm { fill: #76b900; }
-      .blk { fill: #c9dbe8; stroke: #2d5873; stroke-width: 1.5; }
-      .gold { fill: #c9a227; }
-      .hl { fill: var(--g) !important; stroke: var(--ink) !important; }
-      .hit.hl { fill: transparent !important; stroke: none !important; }
-      .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 15px system-ui, sans-serif; margin: 10px 0 0; }
-      .ctl label { min-width: 150px; }
-      .ctl input[type="range"] { flex: 1; min-width: 140px; accent-color: #3f6b00; }
-      .ctl output { min-width: 70px; text-align: right; font-weight: 700; }
-      .read { font: 700 15px system-ui, sans-serif; margin-top: 8px; color: var(--gd); }
-      button { font: 600 14px system-ui, sans-serif; padding: 7px 14px; border: 1.5px solid var(--ink); background: var(--paper); border-radius: 4px; cursor: pointer; }
-      button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-      .bar { height: 22px; background: var(--g); border-radius: 11px; transition: width 0.2s; }
-      .bar.d { background: var(--r); }
-      .bl { font: 14px system-ui, sans-serif; margin: 8px 0 3px; }
-      small { color: var(--mute); font: 14px system-ui, sans-serif; }
-      :focus-visible { outline: 3px solid var(--r); outline-offset: 2px; }
-      #fg { image-rendering: auto; }
-    </style>
-  </head>
-  <body>
-    <main>
-      <h1>How an RTX 5090 works</h1>
-      <p class="lead">A graphics card is a very large crowd of very simple workers. Poke at the parts below to see what each one does, and why there are so many.</p>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>How an RTX 5090 works</title>
+  <style>
+    :root { --bg: #eef2f5; --ink: #0f2230; --mute: #51697a; --line: #a9bbc8; --paper: #fbfcfd; --g: #76b900; --gd: #3f6b00; --r: #d6452b; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 Georgia, "Iowan Old Style", serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+    h1 { font: 800 clamp(34px, 7vw, 56px) / 1.05 "Trebuchet MS", system-ui, sans-serif; margin: 0 0 12px; letter-spacing: -0.02em; }
+    h2 { font: 700 26px/1.2 "Trebuchet MS", system-ui, sans-serif; margin: 56px 0 10px; }
+    p { margin: 0 0 14px; }
+    .lead { font-size: 21px; color: var(--mute); }
+    .fig { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin: 18px 0; }
+    svg, canvas { display: block; width: 100%; height: auto; }
+    canvas { image-rendering: pixelated; background: #0f2230; border-radius: 3px; }
+    .info { min-height: 86px; margin-top: 10px; padding: 10px 12px; border-left: 4px solid var(--g); background: #eaf1dc; font: 15px/1.45 system-ui, sans-serif; }
+    .info b { display: block; font-size: 16px; margin-bottom: 2px; }
+    [data-t] { cursor: pointer; transition: fill 0.15s, stroke 0.15s; }
+    .chip { fill: #dfe7ed; stroke: #51697a; stroke-width: 1.5; }
+    .gpc { fill: #e6f0d2; stroke: #3f6b00; stroke-width: 1.5; }
+    .sm { fill: #76b900; }
+    .blk { fill: #c9dbe8; stroke: #2d5873; stroke-width: 1.5; }
+    .gold { fill: #c9a227; }
+    .hl { fill: var(--g) !important; stroke: var(--ink) !important; }
+    .hit.hl { fill: transparent !important; stroke: none !important; }
+    .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 15px system-ui, sans-serif; margin: 10px 0 0; }
+    .ctl label { min-width: 150px; }
+    .ctl input[type="range"] { flex: 1; min-width: 140px; accent-color: #3f6b00; }
+    .ctl output { min-width: 70px; text-align: right; font-weight: 700; }
+    .read { font: 700 15px system-ui, sans-serif; margin-top: 8px; color: var(--gd); }
+    button { font: 600 14px system-ui, sans-serif; padding: 7px 14px; border: 1.5px solid var(--ink); background: var(--paper); border-radius: 4px; cursor: pointer; }
+    button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+    .bar { height: 22px; background: var(--g); border-radius: 11px; transition: width 0.2s; }
+    .bar.d { background: var(--r); }
+    .bl { font: 14px system-ui, sans-serif; margin: 8px 0 3px; }
+    small { color: var(--mute); font: 14px system-ui, sans-serif; }
+    :focus-visible { outline: 3px solid var(--r); outline-offset: 2px; }
+    #fg { image-rendering: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>How an RTX 5090 works</h1>
+    <p class="lead">Your screen has millions of pixels and a game redraws them many times a second. How can one card be that fast?</p>
 
-      <h2>1. The card, laid out</h2>
-      <p>Here is the chip and the parts around it, drawn as a map. Hover or tap any part. The chip is called Blackwell GB202, and it holds about 92 billion transistors.</p>
-      <div class="fig">
-        <svg id="die" viewBox="0 0 600 440" role="img" aria-label="Map of the RTX 5090 chip and surrounding parts">
-          <rect x="20" y="8" width="560" height="424" rx="10" fill="#dbe5ec" stroke="#51697a" stroke-width="2" />
-          <rect x="166" y="80" width="268" height="220" rx="6" fill="#f4f8fb" stroke="#0f2230" stroke-width="2.5" />
-          <g id="dieParts"></g>
-        </svg>
-        <div class="info" id="dieInfo" aria-live="polite"><b>Hover over the map</b>Each part lights up and tells you its job.</div>
+    <h2>1. The card, laid out</h2>
+    <p>Here is the chip and the parts around it, drawn as a map. Hover or tap any part. The chip is called Blackwell GB202, and it holds about 92 billion transistors.</p>
+    <div class="fig">
+      <svg id="die" viewBox="0 0 600 440" role="img" aria-label="Map of the RTX 5090 chip and surrounding parts">
+        <rect x="20" y="8" width="560" height="424" rx="10" fill="#dbe5ec" stroke="#51697a" stroke-width="2" />
+        <rect x="166" y="80" width="268" height="220" rx="6" fill="#f4f8fb" stroke="#0f2230" stroke-width="2.5" />
+        <g id="dieParts"></g>
+      </svg>
+      <div class="info" id="dieInfo" aria-live="polite"><b>Hover over the map</b>Each part lights up and tells you its job.</div>
+    </div>
+    <p><i>We saw the parts. But why does the chip need so many cores?</i></p>
+
+    <h2>2. Why so many cores?</h2>
+    <p>A CPU has a few very clever workers. A GPU has thousands of plain ones, because a picture is millions of pixels that can all be worked on at once. Zoom into one Streaming Multiprocessor (SM), the building block repeated 170 times on the 5090:</p>
+    <div class="fig">
+      <svg id="sm" viewBox="0 0 600 200" role="img" aria-label="Inside one streaming multiprocessor">
+        <g id="smParts"></g>
+      </svg>
+      <div class="info" id="smInfo" aria-live="polite"><b>Hover over the SM</b>Four groups of 32 cores, plus helpers.</div>
+    </div>
+    <p>Now put them to work. Below, a picture is cut into 640 tiles. Each tick, every SM grabs one tile. Add SMs and watch the picture finish sooner.</p>
+    <div class="fig">
+      <canvas id="tiles" width="320" height="200"></canvas>
+      <div class="ctl">
+        <label for="sms">SMs switched on</label><input type="range" id="sms" min="1" max="170" value="8" /><output id="smsO">8</output>
       </div>
+      <div class="read" id="tileRead"></div>
+      <small>Toy model: one tile per SM per tick. Real chips juggle many warps per SM. Speed estimate = SMs × 128 cores × 2 operations × 2.41 GHz boost clock.</small>
+    </div>
+    <p><i>Many cores can colour many pixels. But how do they know where shadows go?</i></p>
 
-      <h2>2. Why so many cores?</h2>
-      <p>A CPU has a few very clever workers. A GPU has thousands of plain ones, because a picture is millions of pixels that can all be worked on at once. Zoom into one Streaming Multiprocessor (SM), the building block repeated 170 times on the 5090:</p>
-      <div class="fig">
-        <svg id="sm" viewBox="0 0 600 200" role="img" aria-label="Inside one streaming multiprocessor">
-          <g id="smParts"></g>
-        </svg>
-        <div class="info" id="smInfo" aria-live="polite"><b>Hover over the SM</b>Four groups of 32 cores, plus helpers.</div>
+    <h2>3. Ray tracing and noise</h2>
+    <p>A ball under a round lamp. Each pixel fires a few random rays at the lamp to see how much light reaches it. Few rays look grainy; more rays or a denoiser smooth it out. Drag or use the arrow keys to move the lamp.</p>
+    <div class="fig">
+      <canvas id="ray" style="touch-action: none" aria-label="Ray traced ball, seen from above"></canvas>
+      <div class="ctl">
+        <label for="rays">Rays per pixel</label><input type="range" id="rays" min="1" max="64" value="4" /><output id="raysO">4</output>
+        <button id="dn" aria-pressed="false">Denoise: off</button>
+        <button id="reset">Reset lamp</button>
+        <label><input type="checkbox" id="pick"> Tap a pixel to see its rays</label>
+        <div class="read" id="total"></div>
       </div>
-      <p>Now put them to work. Below, a picture is cut into 640 tiles. Each tick, every SM grabs one tile. Add SMs and watch the picture finish sooner.</p>
-      <div class="fig">
-        <canvas id="tiles" width="320" height="200"></canvas>
-        <div class="ctl">
-          <label for="sms">SMs switched on</label><input type="range" id="sms" min="1" max="170" value="8" /><output id="smsO">8</output>
-        </div>
-        <div class="read" id="tileRead"></div>
-        <small>Toy model: one tile per SM per tick. Real chips juggle many warps per SM. Speed estimate = SMs × 128 cores × 2 operations × 2.41 GHz boost clock.</small>
-      </div>
+      <small>With few rays, each pixel guesses and the shadow looks like static. More rays fix it but cost more work. The 5090 instead uses few rays and lets an AI network clean up. The button here uses a plain edge-aware blur as a stand-in for that network.</small>
+    </div>
+    <p><i>AI can clean up a noisy picture. Can it make whole new pictures too?</i></p>
 
-      <h2>3. Ray tracing and noise</h2>
-      <p>
-        A ball under a round lamp. Each pixel fires a few random rays at the
-        lamp to see how much light reaches it. Few rays look grainy; more rays
-        or a denoiser smooth it out. Drag to move the lamp.
-      </p>
-      <div class="fig">
-        <canvas id="ray" style="touch-action: none" aria-label="Ray traced ball, seen from above"></canvas>
-        <div class="ctl">
-          <label for="rays">Rays per pixel</label
-          ><input type="range" id="rays" min="1" max="64" value="4" /><output
-            id="raysO"
-            >4</output
-          >
-          <button id="dn" aria-pressed="false">Denoise: off</button>
-        </div>
-        <small>With few rays, each pixel guesses and the shadow looks like static. More rays fix it but cost more work. The 5090 instead uses few rays and lets an AI network clean up. The button here uses a plain edge-aware blur as a stand-in for that network.</small>
-      </div>
-
-      <h2>4. Frame Generation: drawing frames that were never rendered</h2>
-      <p>
-        Tensor cores run the AI side of the card. One of their jobs is to invent frames
-        between the real ones. Pretend the card can only render
-        <b>10 real frames per second</b>. The ball moves along a smooth path. Solid
-        dots are real frames, hollow dots are invented.
-      </p>
-
-      <div class = "fig">
-        <canvas id="fg" width="600" height="150"></canvas>
+    <h2>4. Frame Generation: drawing frames that were never rendered</h2>
+    <p>Tensor cores run the AI side of the card. One of their jobs is to invent frames between the real ones. Pretend the card can only render <b>10 real frames per second</b>. The ball moves along a smooth path. Solid dots are real frames, hollow dots are invented.</p>
+    <div class="fig">
+      <canvas id="fg" width="600" height="150"></canvas>
       <div class="ctl">
         <label for="gen">Invented frames per real one</label>
         <input type="range" id="gen" min="0" max="5" value="0">
         <output id="gen0">0</output>
-        </div>
-
-        <div class="read" id="fgRead"></div>
-
-        <small>
-          The trade: an invented frame needs the next real frame to exist first, so the picture arrives slightly late.
-          The 5090 can add up to 5 invented frames per real one. This demo just places dots in between, while the real card uses an ai model
-        </small>
       </div>
-    </main>
-    <script>
-      const $ = (id) => document.getElementById(id),
-        NS = "http://www.w3.org/2000/svg";
-      function el(p, t, a) {
-        const e = document.createElementNS(NS, t);
-        for (const k in a) e.setAttribute(k, a[k]);
-        p.appendChild(e);
-        return e;
-      }
-      function hover(svg, box) {
-        const seen = new Set();
-        svg.querySelectorAll("[data-t]").forEach((n) => {
-          const on = () => {
-            const [h, b] = n.dataset.t.split("|");
-            box.innerHTML = "<b>" + h + "</b>" + b;
-            svg.querySelectorAll(".hl").forEach((x) => x.classList.remove("hl"));
-            svg.querySelectorAll('[data-k="' + n.dataset.k + '"]').forEach((x) => x.classList.add("hl"));
-          };
-          n.addEventListener("mouseenter", on);
-          n.addEventListener("click", on);
-          n.addEventListener("focus", on);
-          if (!seen.has(n.dataset.k)) n.setAttribute("tabindex", "0");
-            seen.add(n.dataset.k);
-        });
-      }
+      <div class="read" id="fgRead"></div>
+      <small>The trade: an invented frame needs the next real frame to exist first, so the picture arrives slightly late. The 5090 can add up to 5 invented frames per real one. This demo just places dots in between, while the real card uses an AI model. It works in supported games.
+        <b>The white line shows where the ball is right now. The dot trails it, and that gap is the delay.</b></small>
+    </div>
 
-      (function () {
-        const g = $("dieParts");
-        const T = {
-          mem: "GDDR7 memory|16 chips, 2 GB each, 32 GB in total. Every chip has its own 32-bit lane to the GPU, and each wire carries 28 Gbit/s.",
-          mc: "Memory controllers|Sixteen of them along the chip edge. They take requests from the cores and talk to the memory chips. Together they make a 512-bit road.",
-          gpc: "Graphics Processing Cluster|The full Blackwell chip has up to 12. Each one holds a group of SMs plus the units that turn triangles into pixels. The 5090 switches on 170 of the chip's 192 SMs. The gray squares are switched off in the real gpu.",
-          l2: "L2 cache|96 MB of fast memory shared by the whole chip. Data found here saves a slow trip out to the GDDR7.",
-          io: "Scheduler and I/O|The scheduler hands out work to the clusters. This strip also holds the video encode and decode engines and the display outputs.",
-          pcie: "PCIe 5.0 x16 connector|The gold fingers that plug into the motherboard. This is the link to the CPU and the rest of the PC.",
-          power: "Power plug|One 12V-2x6 connector. The card is rated at 575 watts.",
+    <h2>Play</h2>
+
+    <h3>CPU vs GPU race</h3>
+    <p>Job A: paint 100 squares.
+      <button onclick="race(2,10,'CPU')">CPU wins</button>
+      <button onclick="race(2,10,'GPU')">GPU wins</button></p>
+    <p>Job B: do 100 sums, where each needs the last answer.
+      <button onclick="race(10,2,'CPU')">CPU wins</button>
+      <button onclick="race(10,2,'GPU')">GPU wins</button></p>
+    <div class="bl">CPU</div><div class="bar" id="cpu" style="width:0"></div>
+    <div class="bl">GPU</div><div class="bar d" id="gpu" style="width:0"></div>
+    <div class="read" id="raceOut"></div>
+
+    <h3>Ray hunt</h3>
+    <p>Aim the ray. Will it hit the triangle?</p>
+    <canvas id="hunt" width="300" height="150"></canvas>
+    <div class="ctl">
+      <input type="range" id="aim" min="-30" max="30" value="0" oninput="hunt(false)">
+      <button onclick="guessRay(true)">Hit</button>
+      <button onclick="guessRay(false)">Miss</button>
+      <button onclick="newHunt()">New triangle</button>
+    </div>
+    <div class="read" id="rayOut"></div>
+
+    <h3>Spot the fake</h3>
+    <p>Which ball has invented frames?</p>
+    <div id="b0" style="position:relative;width:20px;height:20px;border-radius:10px;background:#76b900;margin:8px 0"></div>
+    <div id="b1" style="position:relative;width:20px;height:20px;border-radius:10px;background:#76b900;margin:8px 0"></div>
+    <button onclick="spot(0)">Top</button>
+    <button onclick="spot(1)">Bottom</button>
+    <button onclick="newSpot()">Next round</button>
+    <div class="read" id="spotOut"></div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id), NS = "http://www.w3.org/2000/svg";
+    function el(p, t, a) {
+      const e = document.createElementNS(NS, t);
+      for (const k in a) e.setAttribute(k, a[k]);
+      p.appendChild(e);
+      return e;
+    }
+    function hover(svg, box) {
+      const seen = new Set();
+      svg.querySelectorAll("[data-t]").forEach((n) => {
+        const on = () => {
+          const [h, b] = n.dataset.t.split("|");
+          box.innerHTML = "<b>" + h + "</b>" + b;
+          svg.querySelectorAll(".hl").forEach((x) => x.classList.remove("hl"));
+          svg.querySelectorAll('[data-k="' + n.dataset.k + '"]').forEach((x) => x.classList.add("hl"));
         };
-        const add = (k, a, cls) =>
-          el(g, "rect", Object.assign({ "data-k": k, "data-t": T[k], class: cls }, a));
-        for (let i = 0; i < 4; i++) {
-          add("mem", { x: 185 + i * 62, y: 22, width: 52, height: 34, rx: 3 }, "chip");
-          add("mem", { x: 185 + i * 62, y: 324, width: 52, height: 34, rx: 3 }, "chip");
-          add("mem", { x: 62, y: 96 + i * 52, width: 70, height: 44, rx: 3 }, "chip");
-          add("mem", { x: 468, y: 96 + i * 52, width: 70, height: 44, rx: 3 }, "chip");
+        n.addEventListener("mouseenter", on);
+        n.addEventListener("click", on);
+        n.addEventListener("focus", on);
+        if (!seen.has(n.dataset.k)) n.setAttribute("tabindex", "0");
+        seen.add(n.dataset.k);
+      });
+    }
+
+    (function () {
+      const g = $("dieParts");
+      const T = {
+        mem: "GDDR7 memory|16 chips, 2 GB each, 32 GB in total. Every chip has its own 32-bit lane to the GPU, and each wire carries 28 Gbit/s.",
+        mc: "Memory controllers|Sixteen of them along the chip edge. They take requests from the cores and talk to the memory chips. Together they make a 512-bit road.",
+        gpc: "Graphics Processing Cluster|The full Blackwell chip has up to 12. Each one holds a group of SMs plus the units that turn triangles into pixels. The 5090 switches on 170 of the chip's 192 SMs. The gray squares are switched off in the real GPU.",
+        l2: "L2 cache|96 MB of fast memory shared by the whole chip. Data found here saves a slow trip out to the GDDR7.",
+        io: "Scheduler and I/O|The scheduler hands out work to the clusters. This strip also holds the video encode and decode engines and the display outputs.",
+        pcie: "PCIe 5.0 x16 connector|The gold fingers that plug into the motherboard. This is the link to the CPU and the rest of the PC.",
+        power: "Power plug|One 12V-2x6 connector. The card is rated at 575 watts.",
+      };
+      const add = (k, a, cls) => el(g, "rect", Object.assign({ "data-k": k, "data-t": T[k], class: cls }, a));
+      for (let i = 0; i < 4; i++) {
+        add("mem", { x: 185 + i * 62, y: 22, width: 52, height: 34, rx: 3 }, "chip");
+        add("mem", { x: 185 + i * 62, y: 324, width: 52, height: 34, rx: 3 }, "chip");
+        add("mem", { x: 62, y: 96 + i * 52, width: 70, height: 44, rx: 3 }, "chip");
+        add("mem", { x: 468, y: 96 + i * 52, width: 70, height: 44, rx: 3 }, "chip");
+      }
+      add("mc", { x: 168, y: 90, width: 8, height: 188 }, "blk");
+      add("mc", { x: 424, y: 90, width: 8, height: 188 }, "blk");
+      for (let r = 0; r < 3; r++)
+        for (let c = 0; c < 4; c++) {
+          const x = 180 + c * 62, y = 90 + r * 44;
+          add("gpc", { x, y, width: 56, height: 38, rx: 3 }, "gpc");
+          for (let i = 0; i < 16; i++) {
+            const n = (r * 4 + c) * 16 + i;
+            el(g, "rect", { x: x + 5 + (i % 8) * 6, y: y + 8 + Math.floor(i / 8) * 14,
+              width: 4.5, height: 10, fill: n < 170 ? "#76b900" : "#9aa9b4", "pointer-events": "none" });
+          }
         }
-        add("mc", { x: 168, y: 90, width: 8, height: 188 }, "blk");
-        add("mc", { x: 424, y: 90, width: 8, height: 188 }, "blk");
-        for (let r = 0; r < 3; r++)
-          for (let c = 0; c < 4; c++) {
-            const x = 180 + c * 62, y = 90 + r * 44;
-            add("gpc", { x, y, width: 56, height: 38, rx: 3 }, "gpc");
-            for (let i = 0; i < 4; i++)
-              for (let j = 0; j < 2; j++)
-                for (let i = 0; i < 16; i++) {
-                  const n = (r * 4 + c) * 16 + i;
-                  el(g, "rect", { x: x + 5 + (i % 8) * 6, y: y + 8 + Math.floor(i / 8) * 14,
-                    width: 4.5, height: 10, fill: n < 170 ? "#76b900" : "#9aa9b4",
-                    "pointer-events": "none" });
+      add("l2", { x: 180, y: 226, width: 240, height: 22, rx: 3 }, "blk");
+      add("io", { x: 180, y: 254, width: 240, height: 34, rx: 3 }, "blk");
+      for (let i = 0; i < 20; i++) add("pcie", { x: 200 + i * 10, y: 388, width: 7, height: 34 }, "gold");
+      add("power", { x: 490, y: 372, width: 68, height: 44, rx: 4 }, "blk");
+      add("mc", { x: 146, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
+      add("mc", { x: 422, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
+      add("pcie", { x: 196, y: 380, width: 206, height: 48, fill: "transparent" }, "hit");
+      hover($("die"), $("dieInfo"));
+    })();
+
+    (function () {
+      const g = $("smParts");
+      const T = {
+        cuda: "CUDA cores|128 per SM, in four groups of 32. A group of 32 threads, called a warp, runs the same step at the same moment. Each core does one multiply-add per tick, which counts as 2 operations.",
+        tensor: "Tensor core|One per group. Built to multiply small blocks of numbers in a single step. AI upscaling and frame generation lean on these.",
+        reg: "Register file|Where each thread keeps its working numbers. It is huge, because thousands of threads are in flight at once.",
+        sched: "Warp scheduler|Picks which warp runs next. When one warp waits on memory, another steps in, so the cores rarely sit idle.",
+        rt: "RT core|One per SM. Hardware for one question: does this ray hit this triangle?",
+        l1: "L1 cache and shared memory|128 KB of quick scratch space that the whole SM shares.",
+      };
+      const add = (k, a, cls) => el(g, "rect", Object.assign({ "data-k": k, "data-t": T[k], class: cls }, a));
+      for (let i = 0; i < 4; i++) {
+        const x = 10 + i * 148;
+        add("sched", { x, y: 2, width: 140, height: 16, rx: 3 }, "blk");
+        for (let r = 0; r < 4; r++)
+          for (let c = 0; c < 8; c++)
+            add("cuda", { x: x + 4 + c * 16.8, y: 24 + r * 14, width: 13, height: 10, rx: 2 }, "gpc");
+        add("tensor", { x, y: 84, width: 140, height: 30, rx: 3 }, "blk");
+        add("reg", { x, y: 120, width: 140, height: 26, rx: 3 }, "chip");
+      }
+      add("rt", { x: 10, y: 156, width: 150, height: 30, rx: 3 }, "blk");
+      add("l1", { x: 170, y: 156, width: 420, height: 30, rx: 3 }, "chip");
+      for (let i = 0; i < 4; i++)
+        add("cuda", { x: 10 + i * 148, y: 21, width: 140, height: 60, fill: "transparent" }, "hit");
+      hover($("sm"), $("smInfo"));
+    })();
+
+    (function () {
+      const c = $("tiles"), x = c.getContext("2d"), s = $("sms");
+      let done, t;
+      function col(i) {
+        const cx = i % 32, cy = Math.floor(i / 32);
+        return `hsl(${200 + cx * 3.2},${60 + cy}%,${35 + cy * 1.6}%)`;
+      }
+      function reset() {
+        done = 0;
+        t = 0;
+        const n = +s.value;
+        $("smsO").textContent = n;
+        $("tileRead").textContent = "Ticks to finish: " + Math.ceil(640 / n) +
+          "   |   Estimated speed: " + ((n * 128 * 2 * 2.41) / 1000).toFixed(1) +
+          " TFLOPS" + (n == 170 ? " (the real 5090 figure)" : "");
+        x.fillStyle = "#0f2230";
+        x.fillRect(0, 0, 320, 200);
+      }
+      s.addEventListener("input", reset);
+      reset();
+      setInterval(() => {
+        const n = +s.value;
+        if (done >= 640) {
+          if (++t > 12) reset();
+          return;
+        }
+        for (let i = 0; i < n && done < 640; i++, done++) {
+          x.fillStyle = col(done);
+          x.fillRect((done % 32) * 10, Math.floor(done / 32) * 10, 9, 9);
+        }
+      }, 90);
+    })();
+
+    (function () {
+      const c = $("ray"), x = c.getContext("2d"),
+        W = 160, H = 100, LH = 60, LR = 12,
+        S = { x: 90, z: 52, y: 14, r: 14 },
+        L = { x: 50, z: 28 };
+      c.width = W;
+      c.height = H;
+      let dn = false, pend = false, drag = false, PX = null;
+
+      function render() {
+        pend = false;
+        const N = +$("rays").value, v = new Float32Array(W * H), m = new Uint8Array(W * H);
+        for (let z = 0; z < H; z++) {
+          for (let px = 0; px < W; px++) {
+            const dx = px - S.x, dz = z - S.z, d2 = dx * dx + dz * dz, sph = d2 < S.r * S.r;
+            let P, n;
+            if (sph) {
+              const hy = Math.sqrt(S.r * S.r - d2);
+              P = [px, S.y + hy, z];
+              n = [dx / S.r, hy / S.r, dz / S.r];
+            } else {
+              P = [px, 0, z];
+              n = [0, 1, 0];
+            }
+            let sum = 0;
+            for (let k = 0; k < N; k++) {
+              const a = Math.random() * 2 * Math.PI, rr = LR * Math.sqrt(Math.random());
+              let d = [L.x + rr * Math.cos(a) - P[0], LH - P[1], L.z + rr * Math.sin(a) - P[2]];
+              const len = Math.hypot(d[0], d[1], d[2]);
+              d = [d[0] / len, d[1] / len, d[2] / len];
+              const cs = n[0] * d[0] + n[1] * d[1] + n[2] * d[2];
+              if (cs <= 0) continue;
+              if (!sph) {
+                const ox = P[0] - S.x, oy = -S.y, oz = P[2] - S.z,
+                  b = ox * d[0] + oy * d[1] + oz * d[2],
+                  D = b * b - (ox * ox + oy * oy + oz * oz - S.r * S.r);
+                if (D > 0) {
+                  const t = -b - Math.sqrt(D);
+                  if (t > 0 && t < len) continue;
                 }
-          }
-        add("l2", { x: 180, y: 226, width: 240, height: 22, rx: 3 }, "blk");
-        add("io", { x: 180, y: 254, width: 240, height: 34, rx: 3 }, "blk");
-        for (let i = 0; i < 20; i++)
-          add("pcie", { x: 200 + i * 10, y: 388, width: 7, height: 34 }, "gold");
-        add("power", { x: 490, y: 372, width: 68, height: 44, rx: 4 }, "blk");
-        hover($("die"), $("dieInfo"));
-        add("mc", { x: 146, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
-        add("mc", { x: 422, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
-        add("pcie", { x: 196, y: 380, width: 206, height: 48, fill: "transparent" }, "hit");
-      })();
-
-      (function () {
-        const g = $("smParts");
-        const T = {
-          cuda: "CUDA cores|128 per SM, in four groups of 32. A group of 32 threads, called a warp, runs the same step at the same moment. Each core does one multiply-add per tick, which counts as 2 operations.",
-          tensor: "Tensor core|One per group. Built to multiply small blocks of numbers in a single step. AI upscaling and frame generation lean on these.",
-          reg: "Register file|Where each thread keeps its working numbers. It is huge, because thousands of threads are in flight at once.",
-          sched: "Warp scheduler|Picks which warp runs next. When one warp waits on memory, another steps in, so the cores rarely sit idle.",
-          rt: "RT core|One per SM. Hardware for one question: does this ray hit this triangle?",
-          l1: "L1 cache and shared memory|128 KB of quick scratch space that the whole SM shares.",
-        };
-        const add = (k, a, cls) =>
-          el(g, "rect", Object.assign({ "data-k": k, "data-t": T[k], class: cls }, a));
-        for (let i = 0; i < 4; i++) {
-          const x = 10 + i * 148;
-          add("sched", { x, y: 2, width: 140, height: 16, rx: 3 }, "blk");
-          for (let r = 0; r < 4; r++)
-            for (let c = 0; c < 8; c++)
-              add("cuda", { x: x + 4 + c * 16.8, y: 24 + r * 14, width: 13, height: 10, rx: 2 }, "gpc");
-          add("tensor", { x, y: 84, width: 140, height: 30, rx: 3 }, "blk");
-          add("reg", { x, y: 120, width: 140, height: 26, rx: 3 }, "chip");
-        }
-        add("rt", { x: 10, y: 156, width: 150, height: 30, rx: 3 }, "blk");
-        add("l1", { x: 170, y: 156, width: 420, height: 30, rx: 3 }, "chip");
-        for (let i = 0; i < 4; i++)
-          add("cuda", { x: 10 + i * 148, y: 21, width: 140, height: 60, fill: "transparent" }, "hit");
-        hover($("sm"), $("smInfo"));
-      })();
-
-      (function () {
-        const c = $("tiles"), x = c.getContext("2d"), s = $("sms");
-        let done, t;
-        function col(i) {
-          const cx = i % 32, cy = Math.floor(i / 32);
-          return `hsl(${200 + cx * 3.2},${60 + cy}%,${35 + cy * 1.6}%)`;
-        }
-        function reset() {
-          done = 0;
-          t = 0;
-          const n = +s.value;
-          $("smsO").textContent = n;
-          $("tileRead").textContent =
-            "Ticks to finish: " + Math.ceil(640 / n) +
-            "   |   Estimated speed: " + ((n * 128 * 2 * 2.41) / 1000).toFixed(1) +
-            " TFLOPS" + (n == 170 ? " (the real 5090 figure)" : "");
-          x.fillStyle = "#0f2230";
-          x.fillRect(0, 0, 320, 200);
-        }
-        s.addEventListener("input", reset);
-        reset();
-        setInterval(() => {
-          const n = +s.value;
-          if (done >= 640) {
-            if (++t > 12) reset();
-            return;
-          }
-          for (let i = 0; i < n && done < 640; i++, done++) {
-            x.fillStyle = col(done);
-            x.fillRect((done % 32) * 10, Math.floor(done / 32) * 10, 9, 9);
-          }
-        }, 90);
-      })();
-
-
-      (function () {
-        const c = $("ray"),
-          x = c.getContext("2d"),
-          W = 160,
-          H = 100,
-          LH = 60,
-          LR = 12,
-          S = { x: 90, z: 52, y: 14, r: 14 },
-          L = { x: 50, z: 28 };
-        c.width = W;
-        c.height = H;
-        let dn = false,
-          pend = false,
-          drag = false;
-
-        function render() {
-          pend = false;
-          const N = +$("rays").value,
-            v = new Float32Array(W * H),
-            m = new Uint8Array(W * H);
-
-          for (let z = 0; z < H; z++) {
-            for (let px = 0; px < W; px++) {
-              const dx = px - S.x,
-                dz = z - S.z,
-                d2 = dx * dx + dz * dz,
-                sph = d2 < S.r * S.r;
-              let P, n;
-              if (sph) {
-                const hy = Math.sqrt(S.r * S.r - d2);
-                P = [px, S.y + hy, z];
-                n = [dx / S.r, hy / S.r, dz / S.r];
-              } else {
-                P = [px, 0, z];
-                n = [0, 1, 0];
               }
+              sum += (cs * 3200) / (len * len);
+            }
+            const i = z * W + px;
+            v[i] = Math.min(1, 0.06 + sum / N);
+            m[i] = sph ? 1 : 0;
+          }
+        }
 
-              let sum = 0;
-              for (let k = 0; k < N; k++) {
-                const a = Math.random() * 2 * Math.PI,
-                  rr = LR * Math.sqrt(Math.random());
-                let d = [
-                  L.x + rr * Math.cos(a) - P[0],
-                  LH - P[1],
-                  L.z + rr * Math.sin(a) - P[2],
-                ];
-                const len = Math.hypot(d[0], d[1], d[2]);
-                d = [d[0] / len, d[1] / len, d[2] / len];
-                const cs = n[0] * d[0] + n[1] * d[1] + n[2] * d[2];
-                if (cs <= 0) continue;
-                if (!sph) {
-                  const ox = P[0] - S.x,
-                    oy = -S.y,
-                    oz = P[2] - S.z,
-                    b = ox * d[0] + oy * d[1] + oz * d[2],
-                    D = b * b - (ox * ox + oy * oy + oz * oz - S.r * S.r);
-                  if (D > 0) {
-                    const t = -b - Math.sqrt(D);
-                    if (t > 0 && t < len) continue;
+        let o = v;
+        if (dn) {
+          for (let p = 0; p < 2; p++) {
+            const q = new Float32Array(W * H);
+            for (let z = 0; z < H; z++) {
+              for (let px = 0; px < W; px++) {
+                const i = z * W + px;
+                let s = 0, k = 0;
+                for (let a = -2; a <= 2; a++) {
+                  for (let b = -2; b <= 2; b++) {
+                    const X = px + b, Z = z + a;
+                    if (X < 0 || Z < 0 || X >= W || Z >= H) continue;
+                    const j = Z * W + X;
+                    if (m[j] === m[i]) { s += o[j]; k++; }
                   }
                 }
-                sum += (cs * 3200) / (len * len);
+                q[i] = s / k;
               }
-              const i = z * W + px;
-              v[i] = Math.min(1, 0.06 + sum / N);
-              m[i] = sph ? 1 : 0;
             }
-          }
-
-          let o = v;
-          if (dn) {
-            for (let p = 0; p < 2; p++) {
-              const q = new Float32Array(W * H);
-              for (let z = 0; z < H; z++) {
-                for (let px = 0; px < W; px++) {
-                  const i = z * W + px;
-                  let s = 0,
-                    k = 0;
-                  for (let a = -2; a <= 2; a++) {
-                    for (let b = -2; b <= 2; b++) {
-                      const X = px + b,
-                        Z = z + a;
-                      if (X < 0 || Z < 0 || X >= W || Z >= H) continue;
-                      const j = Z * W + X;
-                      if (m[j] === m[i]) {
-                        s += o[j];
-                        k++;
-                      }
-                    }
-                  }
-                  q[i] = s / k;
-                }
-              }
-              o = q;
-            }
-          }
-
-          const im = x.createImageData(W, H);
-          for (let i = 0; i < W * H; i++) {
-            const f = m[i] ? [235, 238, 240] : [118, 170, 30];
-            im.data[i * 4] = f[0] * o[i];
-            im.data[i * 4 + 1] = f[1] * o[i];
-            im.data[i * 4 + 2] = f[2] * o[i];
-            im.data[i * 4 + 3] = 255;
-          }
-          x.putImageData(im, 0, 0);
-          x.strokeStyle = "#d6452b";
-          x.lineWidth = 1.5;
-          x.beginPath();
-          x.arc(L.x, L.z, LR, 0, 2 * Math.PI);
-          x.stroke();
-        }
-
-        function go() {
-          if (!pend) {
-            pend = true;
-            requestAnimationFrame(render);
+            o = q;
           }
         }
-        function mv(e) {
-          const r = c.getBoundingClientRect();
-          L.x = Math.max(0, Math.min(W, ((e.clientX - r.left) / r.width) * W));
-          L.z = Math.max(0, Math.min(H, ((e.clientY - r.top) / r.height) * H));
-          go();
+
+        const im = x.createImageData(W, H);
+        for (let i = 0; i < W * H; i++) {
+          const f = m[i] ? [235, 238, 240] : [118, 170, 30];
+          im.data[i * 4] = f[0] * o[i];
+          im.data[i * 4 + 1] = f[1] * o[i];
+          im.data[i * 4 + 2] = f[2] * o[i];
+          im.data[i * 4 + 3] = 255;
         }
-        c.addEventListener("pointerdown", (e) => {
-          c.setPointerCapture(e.pointerId);
-          drag = true;
-          mv(e);
-        });
-        c.addEventListener("pointermove", (e) => {
-          if (drag) mv(e);
-        });
-        c.addEventListener("pointerup", () => (drag = false));
-        c.addEventListener("pointercancel", () => (drag = false));
-        $("rays").addEventListener("input", (e) => {
-          $("raysO").textContent = e.target.value;
-          go();
-        });
-        $("dn").addEventListener("click", () => {
-          dn = !dn;
-          $("dn").setAttribute("aria-pressed", dn);
-          $("dn").textContent = "Denoise: " + (dn ? "on" : "off");
-          go();
-        });
-        c.tabIndex = 0;
-        c.addEventListener("keydown", (e) => {
-          const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key];
-          if (!d) return;
-            e.preventDefault();
-            L.x = Math.max(0, Math.min(W, L.x + d[0]));
-            L.z = Math.max(0, Math.min(H, L.z + d[1]));
-  go();
-});
-        go();
-      })();
+        x.putImageData(im, 0, 0);
+        x.strokeStyle = "#d6452b";
+        x.lineWidth = 1.5;
+        x.beginPath();
+        x.arc(L.x, L.z, LR, 0, 2 * Math.PI);
+        x.stroke();
+        x.fillStyle = "white";
+        x.font = "8px sans-serif";
+        x.fillText("lamp", L.x - 8, L.z + 3);
+        $("total").textContent = (W * H * N).toLocaleString() + " rays in this picture";
 
-
-      (function () {
-        const c =$('fg');
-        const x = c.getContext('2d');
-        const R = 10;
-        const p = t => 0.5 - 0.5 * Math.cos(t* 2 * Math.PI / 3);
-        const X = u => 40 + u * 520;
-
-        const g = $('gen');
-        g.addEventListener('input', () => {
-          $('gen0').textContent = g.value;
-        });
-
-        function pos(j, G) {
-          const k = Math.floor(j / (G + 1));
-          const m = j % (G + 1);
-          const a = p(k / R);
-          return m ? a + (p((k + 1) / R) - a) * m / (G + 1) : a;
-        }
-
-        function draw() {
-          const G = +g.value;
-          const t = performance.now() / 1000;
-          const j = Math.floor(t * R * (G + 1)) - (G ? G + 1 : 0);
-
-          $('fgRead').textContent =
-            'Shown: ' +
-            R * (G + 1) +
-            ' frames per second (' +
-            R +
-            ' real' +
-            (G ? ', ' + R * G + ' invented' : '') +
-            ')';
-
-          x.fillStyle = '#0f2230';
-          x.fillRect(0, 0, 600, 150);
-
-          x.strokeStyle = '#375468';
-          x.beginPath();
-          x.moveTo(40, 60);
-          x.lineTo(560, 60);
-          x.stroke();
-
-          for (let i = 14; i >= 0; i--) {
-            const jj = j - i;
-            if (jj < 0) continue;
-
-            const real = jj % (G + 1) == 0;
-            const a = 1 - i / 15;
-
-            x.globalAlpha = a;
-            x.fillStyle = '#fff';
-            x.fillRect(X(p(t)) - 2, 30, 4, 60);
+        if (PX) {
+          for (let k = 0; k < 12; k++) {
+            const tx = L.x + LR * Math.cos(k * Math.PI / 6);
+            const tz = L.z + LR * Math.sin(k * Math.PI / 6);
+            x.strokeStyle = blocked(PX.x, PX.z, tx, tz) ? "red" : "yellow";
             x.beginPath();
-            x.arc(X(pos(jj, G)), 60, i ? 9 : 14, 0, 6.2832);
-
-            if (real) {
-              x.fillStyle = '#76b900';
-              x.fill();
-            } else {
-              x.strokeStyle = '#ff7a5c';
-              x.lineWidth = 2.5;
-              x.stroke();
-            }
+            x.moveTo(PX.x, PX.z);
+            x.lineTo(tx, tz);
+            x.stroke();
           }
-
-          x.globalAlpha = 1;
-
-          for (let i = 0; i < 20; i++) {
-            const jj = j - 19 + i;
-            const real = ((jj % (G + 1)) + (G + 1)) % (G + 1) == 0;
-            const bx = 40 + i * 26;
-
-            if (real) {
-              x.fillStyle = '#76b900';
-              x.fillRect(bx, 112, 22, 22);
-            } else {
-              x.strokeStyle = '#ff7a5c';
-              x.lineWidth = 2;
-              x.strokeRect(bx + 1, 113, 20, 20);
-            }
-          }
-
-          requestAnimationFrame(draw);
         }
+      }
 
-        draw();
-      })();
-    </script>
-  </body>
+      function go() {
+        if (!pend) {
+          pend = true;
+          requestAnimationFrame(render);
+        }
+      }
+      function mv(e) {
+        const r = c.getBoundingClientRect();
+        const a = Math.max(0, Math.min(W, (e.clientX - r.left) / r.width * W));
+        const b = Math.max(0, Math.min(H, (e.clientY - r.top) / r.height * H));
+        if ($("pick").checked) {
+          PX = { x: a, z: b };
+        } else {
+          L.x = a;
+          L.z = b;
+        }
+        go();
+      }
+      function blocked(px, pz, tx, tz) {
+        const d = Math.hypot(px - S.x, pz - S.z);
+        const py = d < S.r ? S.y + Math.sqrt(S.r * S.r - d * d) : 0;
+        for (let t = 0.05; t < 1; t += 0.05) {
+          if (Math.hypot(px + (tx - px) * t - S.x, py + (LH - py) * t - S.y, pz + (tz - pz) * t - S.z) < S.r) return true;
+        }
+        return false;
+      }
+
+      $("reset").onclick = () => {
+        L.x = 50;
+        L.z = 28;
+        PX = null;
+        go();
+      };
+      c.addEventListener("pointerdown", (e) => {
+        c.setPointerCapture(e.pointerId);
+        drag = true;
+        mv(e);
+      });
+      c.addEventListener("pointermove", (e) => { if (drag) mv(e); });
+      c.addEventListener("pointerup", () => (drag = false));
+      c.addEventListener("pointercancel", () => (drag = false));
+      $("rays").addEventListener("input", (e) => {
+        $("raysO").textContent = e.target.value;
+        go();
+      });
+      $("dn").addEventListener("click", () => {
+        dn = !dn;
+        $("dn").setAttribute("aria-pressed", dn);
+        $("dn").textContent = "Denoise: " + (dn ? "on" : "off");
+        go();
+      });
+      c.tabIndex = 0;
+      c.addEventListener("keydown", (e) => {
+        const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key];
+        if (!d) return;
+        e.preventDefault();
+        L.x = Math.max(0, Math.min(W, L.x + d[0]));
+        L.z = Math.max(0, Math.min(H, L.z + d[1]));
+        go();
+      });
+      go();
+    })();
+
+    (function () {
+      const c = $('fg'), x = c.getContext('2d'), R = 10;
+      const p = t => 0.5 - 0.5 * Math.cos(t * 2 * Math.PI / 3);
+      const X = u => 40 + u * 520;
+      const g = $('gen');
+      g.addEventListener('input', () => { $('gen0').textContent = g.value; });
+
+      function pos(j, G) {
+        const k = Math.floor(j / (G + 1));
+        const m = j % (G + 1);
+        const a = p(k / R);
+        return m ? a + (p((k + 1) / R) - a) * m / (G + 1) : a;
+      }
+
+      function draw() {
+        const G = +g.value;
+        const t = performance.now() / 1000;
+        const j = Math.floor(t * R * (G + 1)) - (G ? G + 1 : 0);
+        $('fgRead').textContent = 'Shown: ' + R * (G + 1) + ' frames per second (' + R + ' real' +
+          (G ? ', ' + R * G + ' invented' : '') + ')';
+
+        x.fillStyle = '#0f2230';
+        x.fillRect(0, 0, 600, 150);
+        x.strokeStyle = '#375468';
+        x.beginPath();
+        x.moveTo(40, 60);
+        x.lineTo(560, 60);
+        x.stroke();
+
+        for (let i = 14; i >= 0; i--) {
+          const jj = j - i;
+          if (jj < 0) continue;
+          const real = jj % (G + 1) == 0;
+          x.globalAlpha = 1 - i / 15;
+          x.fillStyle = '#fff';
+          x.fillRect(X(p(t)) - 2, 30, 4, 60);
+          x.beginPath();
+          x.arc(X(pos(jj, G)), 60, i ? 9 : 14, 0, 6.2832);
+          if (real) {
+            x.fillStyle = '#76b900';
+            x.fill();
+          } else {
+            x.strokeStyle = '#ff7a5c';
+            x.lineWidth = 2.5;
+            x.stroke();
+          }
+        }
+        x.globalAlpha = 1;
+
+        for (let i = 0; i < 20; i++) {
+          const jj = j - 19 + i;
+          const real = ((jj % (G + 1)) + (G + 1)) % (G + 1) == 0;
+          const bx = 40 + i * 26;
+          if (real) {
+            x.fillStyle = '#76b900';
+            x.fillRect(bx, 112, 22, 22);
+          } else {
+            x.strokeStyle = '#ff7a5c';
+            x.lineWidth = 2;
+            x.strokeRect(bx + 1, 113, 20, 20);
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+  </script>
+
+  <script>
+    let timer, ty, start, fake, n = 0;
+
+    function race(c, g, guess) {
+      clearInterval(timer);
+      let a = 0, b = 0;
+      timer = setInterval(() => {
+        a += c;
+        b += g;
+        $('cpu').style.width = Math.min(a, 100) + '%';
+        $('gpu').style.width = Math.min(b, 100) + '%';
+        if (a >= 100 || b >= 100) {
+          clearInterval(timer);
+          const win = a > b ? 'CPU' : 'GPU';
+          $('raceOut').textContent = win + ' wins! ' + (win == guess ? 'Good guess.' : 'Not this time.');
+        }
+      }, 100);
+    }
+
+    function hunt(show) {
+      const h = $('hunt').getContext('2d');
+      const m = $('aim').value / 100;
+      const end = show ? 300 : 70;
+      h.clearRect(0, 0, 300, 150);
+      h.fillStyle = '#76b900';
+      h.beginPath();
+      h.moveTo(220, ty + 20);
+      h.lineTo(250, ty);
+      h.lineTo(250, ty + 40);
+      h.fill();
+      h.strokeStyle = 'white';
+      h.beginPath();
+      h.moveTo(10, 75);
+      h.lineTo(end, 75 + m * (end - 10));
+      h.stroke();
+    }
+
+    function newHunt() {
+      ty = 10 + Math.random() * 90;
+      start = Date.now();
+      $('rayOut').textContent = '';
+      hunt(false);
+    }
+
+    function guessRay(guess) {
+      const s = [(ty - 75) / 240, (ty - 35) / 240, (ty - 55) / 210];
+      const m = $('aim').value / 100;
+      const hit = m >= Math.min(...s) && m <= Math.max(...s);
+      const secs = (Date.now() - start) / 1000;
+      hunt(true);
+      $('rayOut').textContent = (guess == hit ? 'Right! ' : 'Wrong. ') + 'You took ' + secs + ' seconds. The RT cores do billions of these checks every second.';
+    }
+
+    function newSpot() {
+      fake = Math.floor(Math.random() * 2);
+      $('spotOut').textContent = '';
+    }
+
+    function spot(i) {
+      $('spotOut').textContent = i == fake ? 'Yes! The smooth one has invented frames.' : 'No. The jumpy one is real frames only.';
+    }
+
+    setInterval(() => {
+      n++;
+      for (let i = 0; i < 2; i++) {
+        const step = i == fake ? 1 : 6;
+        const f = Math.floor(n / step) * step;
+        $('b' + i).style.left = Math.abs(f % 180 - 90) + '%';
+      }
+    }, 16);
+
+    newHunt();
+    newSpot();
+  </script>
+</body>
 </html>
