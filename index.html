@@ -92,7 +92,29 @@
         <small>With few rays, each pixel guesses and the shadow looks like static. More rays fix it but cost more work. The 5090 instead uses few rays and lets an AI network clean up. The button here uses a plain edge-aware blur as a stand-in for that network.</small>
       </div>
 
+      <h2>4. Frame Generation: drawing frames that were never rendere</h2>
+      <p>
+        Tensor cores run the AI side of the card. One of therir jobs is to invent frames
+        between the real ones. Pretend the card can only render
+        <b>10 real frames per second</b>. The ball moves along a smooth path. solid
+        dots are real frames, hollow dots are invented.
+      </p>
 
+      <div class = "fig">
+        <canvas id="fg" width="600" height="150"></canvas>
+      <div class="ctl">
+        <label for="gen">Invented frames per real one</label>
+        <input type="range" id="gen" min="0" max="3" value="0">
+        <output id="gen0">0</output>
+        </div>
+
+        <div class="read" id="fgRead"></div>
+
+        <small>
+          The trade: an invented frame needs the next real frame to exist first, so the picture arrives slightly late.
+          The 5090 can add up to 3 inverted frames per real one.
+        </small>
+      </div>
     </main>
     <script>
       const $ = (id) => document.getElementById(id),
@@ -362,6 +384,93 @@
           go();
         });
         go();
+      })();
+
+
+      (function () {
+        const c =$('fg');
+        const x = c.getContext('2d');
+        const R = 10;
+        const p = t => 0.5 - 0.5 * Math.cos(t* 2 * Math.PI / 3);
+        const X = u => 40 + u * 520;
+
+        const g = $('gen');
+        g.addEventListener('input', () => {
+          $('gen0').textContent = g.value;
+        });
+
+        function pos(j, G) {
+          const k = Math.floor(j / (G + 1));
+          const m = j % (G + 1);
+          const a = p(k / R);
+          return m ? a + (p((k + 1) / R) - a) * m / (G + 1) : a;
+        }
+
+        function draw() {
+          const G = +g.value;
+          const t = performance.now() / 1000;
+          const j = Math.floor(t * R * (G + 1));
+
+          $('fgRead').textContent =
+            'Shown: ' +
+            R * (G + 1) +
+            ' frames per second (' +
+            R +
+            ' real' +
+            (G ? ', ' + R * G + ' invented' : '') +
+            ')';
+
+          x.fillStyle = '#0f2230';
+          x.fillRect(0, 0, 600, 150);
+
+          x.strokeStyle = '#375468';
+          x.beginPath();
+          x.moveTo(40, 60);
+          x.lineTo(560, 60);
+          x.stroke();
+
+          for (let i = 14; i >= 0; i--) {
+            const jj = j - i;
+            if (jj < 0) continue;
+
+            const real = jj % (G + 1) == 0;
+            const a = 1 - i / 15;
+
+            x.globalAlpha = a;
+            x.beginPath();
+            x.arc(X(pos(jj, G)), 60, i ? 9 : 14, 0, 6.2832);
+
+            if (real) {
+              x.fillStyle = '#76b900';
+              x.fill();
+            } else {
+              x.strokeStyle = '#ff7a5c';
+              x.lineWidth = 2.5;
+              x.stroke();
+            }
+          }
+
+          x.globalAlpha = 1;
+
+          for (let i = 0; i < 20; i++) {
+            const jj = j - 19 + i;
+            const real = ((jj % (G + 1)) + (G + 1)) % (G + 1) == 0;
+            const bx = 40 + i * 26;
+
+            if (real) {
+              x.fillStyle = '#76b900';
+              x.fillRect(bx, 112, 22, 22);
+            } else {
+              x.strokeStyle = '#ff7a5c';
+              x.lineWidth = 2;
+              x.strokeRect(bx + 1, 113, 20, 20);
+            }
+          }
+
+          requestAnimationFrame(draw);
+        }
+
+        draw();
       })();
     </script>
   </body>
