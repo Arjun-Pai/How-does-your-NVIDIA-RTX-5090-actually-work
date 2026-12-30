@@ -46,3 +46,8 @@ and how to write it and it also spotted my obivious mistakes like how the frames
 It wrote about 15% as it wrote the code for the white line in the frame generation and more.
 It also helped me in formatting the entire code and organizing the entire thing. 
 Also after i added the games some of the games and the memory didnt work so i asked ai to help me fix it.
+
+
+
+![Hackatime](https://hackatime.hackclub.com/api/v1/badge/U0CBQLFH5H6/project/How%20does%20a%20NVIDIA%20RTX%205090%20actually%20work)
+
