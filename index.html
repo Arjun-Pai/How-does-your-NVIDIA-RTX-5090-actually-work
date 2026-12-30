@@ -25,6 +25,7 @@
       .blk { fill: #c9dbe8; stroke: #2d5873; stroke-width: 1.5; }
       .gold { fill: #c9a227; }
       .hl { fill: var(--g) !important; stroke: var(--ink) !important; }
+      .hit.hl { fill: transparent !important; stroke: none !important; }
       .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; font: 15px system-ui, sans-serif; margin: 10px 0 0; }
       .ctl label { min-width: 150px; }
       .ctl input[type="range"] { flex: 1; min-width: 140px; accent-color: #3f6b00; }
@@ -37,6 +38,7 @@
       .bl { font: 14px system-ui, sans-serif; margin: 8px 0 3px; }
       small { color: var(--mute); font: 14px system-ui, sans-serif; }
       :focus-visible { outline: 3px solid var(--r); outline-offset: 2px; }
+      #fg { image-rendering: auto; }
     </style>
   </head>
   <body>
@@ -92,11 +94,11 @@
         <small>With few rays, each pixel guesses and the shadow looks like static. More rays fix it but cost more work. The 5090 instead uses few rays and lets an AI network clean up. The button here uses a plain edge-aware blur as a stand-in for that network.</small>
       </div>
 
-      <h2>4. Frame Generation: drawing frames that were never rendere</h2>
+      <h2>4. Frame Generation: drawing frames that were never rendered</h2>
       <p>
-        Tensor cores run the AI side of the card. One of therir jobs is to invent frames
+        Tensor cores run the AI side of the card. One of their jobs is to invent frames
         between the real ones. Pretend the card can only render
-        <b>10 real frames per second</b>. The ball moves along a smooth path. solid
+        <b>10 real frames per second</b>. The ball moves along a smooth path. Solid
         dots are real frames, hollow dots are invented.
       </p>
 
@@ -104,7 +106,7 @@
         <canvas id="fg" width="600" height="150"></canvas>
       <div class="ctl">
         <label for="gen">Invented frames per real one</label>
-        <input type="range" id="gen" min="0" max="3" value="0">
+        <input type="range" id="gen" min="0" max="5" value="0">
         <output id="gen0">0</output>
         </div>
 
@@ -112,7 +114,7 @@
 
         <small>
           The trade: an invented frame needs the next real frame to exist first, so the picture arrives slightly late.
-          The 5090 can add up to 3 inverted frames per real one.
+          The 5090 can add up to 5 invented frames per real one. This demo just places dots in between, while the real card uses an ai model
         </small>
       </div>
     </main>
@@ -126,6 +128,7 @@
         return e;
       }
       function hover(svg, box) {
+        const seen = new Set();
         svg.querySelectorAll("[data-t]").forEach((n) => {
           const on = () => {
             const [h, b] = n.dataset.t.split("|");
@@ -136,7 +139,8 @@
           n.addEventListener("mouseenter", on);
           n.addEventListener("click", on);
           n.addEventListener("focus", on);
-          n.setAttribute("tabindex", "0");
+          if (!seen.has(n.dataset.k)) n.setAttribute("tabindex", "0");
+            seen.add(n.dataset.k);
         });
       }
 
@@ -145,7 +149,7 @@
         const T = {
           mem: "GDDR7 memory|16 chips, 2 GB each, 32 GB in total. Every chip has its own 32-bit lane to the GPU, and each wire carries 28 Gbit/s.",
           mc: "Memory controllers|Sixteen of them along the chip edge. They take requests from the cores and talk to the memory chips. Together they make a 512-bit road.",
-          gpc: "Graphics Processing Cluster|The full Blackwell chip has up to 12. Each one holds a group of SMs plus the units that turn triangles into pixels. The 5090 switches on 170 of the chip's 192 SMs.",
+          gpc: "Graphics Processing Cluster|The full Blackwell chip has up to 12. Each one holds a group of SMs plus the units that turn triangles into pixels. The 5090 switches on 170 of the chip's 192 SMs. The gray squares are switched off in the real gpu.",
           l2: "L2 cache|96 MB of fast memory shared by the whole chip. Data found here saves a slow trip out to the GDDR7.",
           io: "Scheduler and I/O|The scheduler hands out work to the clusters. This strip also holds the video encode and decode engines and the display outputs.",
           pcie: "PCIe 5.0 x16 connector|The gold fingers that plug into the motherboard. This is the link to the CPU and the rest of the PC.",
@@ -167,7 +171,12 @@
             add("gpc", { x, y, width: 56, height: 38, rx: 3 }, "gpc");
             for (let i = 0; i < 4; i++)
               for (let j = 0; j < 2; j++)
-                el(g, "rect", { x: x + 5 + i * 12, y: y + 8 + j * 14, width: 9, height: 10, class: "sm", "pointer-events": "none" });
+                for (let i = 0; i < 16; i++) {
+                  const n = (r * 4 + c) * 16 + i;
+                  el(g, "rect", { x: x + 5 + (i % 8) * 6, y: y + 8 + Math.floor(i / 8) * 14,
+                    width: 4.5, height: 10, fill: n < 170 ? "#76b900" : "#9aa9b4",
+                    "pointer-events": "none" });
+                }
           }
         add("l2", { x: 180, y: 226, width: 240, height: 22, rx: 3 }, "blk");
         add("io", { x: 180, y: 254, width: 240, height: 34, rx: 3 }, "blk");
@@ -175,6 +184,9 @@
           add("pcie", { x: 200 + i * 10, y: 388, width: 7, height: 34 }, "gold");
         add("power", { x: 490, y: 372, width: 68, height: 44, rx: 4 }, "blk");
         hover($("die"), $("dieInfo"));
+        add("mc", { x: 146, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
+        add("mc", { x: 422, y: 90, width: 32, height: 188, fill: "transparent" }, "hit");
+        add("pcie", { x: 196, y: 380, width: 206, height: 48, fill: "transparent" }, "hit");
       })();
 
       (function () {
@@ -200,6 +212,8 @@
         }
         add("rt", { x: 10, y: 156, width: 150, height: 30, rx: 3 }, "blk");
         add("l1", { x: 170, y: 156, width: 420, height: 30, rx: 3 }, "chip");
+        for (let i = 0; i < 4; i++)
+          add("cuda", { x: 10 + i * 148, y: 21, width: 140, height: 60, fill: "transparent" }, "hit");
         hover($("sm"), $("smInfo"));
       })();
 
@@ -383,6 +397,15 @@
           $("dn").textContent = "Denoise: " + (dn ? "on" : "off");
           go();
         });
+        c.tabIndex = 0;
+        c.addEventListener("keydown", (e) => {
+          const d = { ArrowLeft: [-4, 0], ArrowRight: [4, 0], ArrowUp: [0, -4], ArrowDown: [0, 4] }[e.key];
+          if (!d) return;
+            e.preventDefault();
+            L.x = Math.max(0, Math.min(W, L.x + d[0]));
+            L.z = Math.max(0, Math.min(H, L.z + d[1]));
+  go();
+});
         go();
       })();
 
@@ -409,7 +432,7 @@
         function draw() {
           const G = +g.value;
           const t = performance.now() / 1000;
-          const j = Math.floor(t * R * (G + 1));
+          const j = Math.floor(t * R * (G + 1)) - (G ? G + 1 : 0);
 
           $('fgRead').textContent =
             'Shown: ' +
@@ -437,6 +460,8 @@
             const a = 1 - i / 15;
 
             x.globalAlpha = a;
+            x.fillStyle = '#fff';
+            x.fillRect(X(p(t)) - 2, 30, 4, 60);
             x.beginPath();
             x.arc(X(pos(jj, G)), 60, i ? 9 : 14, 0, 6.2832);
 
